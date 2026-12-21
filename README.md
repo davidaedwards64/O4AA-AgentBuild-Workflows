@@ -153,7 +153,7 @@ At the completion of BUILDSTEP1 you will have new AI Agents created in a STAGED 
 
 Creates the agent and reads it back to get its IDs. `NEWAGENT1` passes in `agentName`, `agentDesc` and `userAccessApp`; the flow returns `agentId` and `linkedAppId`.
 
-**1. Create the agent.** If `userAccessApp` is empty, the flow builds a `NEW_OIDC_APP` sign-on provider; otherwise it builds an `EXISTING_APP` one with that value as `appInstanceId` (see the `userAccessApp` table in 2.1.2).
+**1. Create the agent.** If `userAccessApp` is empty, the flow builds a `NEW_OIDC_APP` sign-on provider; otherwise it builds an `EXISTING_APP` one with that value as `appInstanceId` (see the `userAccessApp` table in the `NewAgents` table subsection of 2.1).
 
 `POST /workload-principals/api/v2/ai-agents`
 
@@ -189,7 +189,7 @@ From that result it picks `id`, `oauthClient.clientId` and `signOnProvider.appIn
 
 #### SUB02 - Set Agent Owners
 
-Checks the `agentOwners` text, converts it to ORNs, and sets the owners on the new agent. `NEWAGENT1` passes in `agentOrn`, `agentOwners`, `oktaOrgId` and `partitionForOrn`. The format and rules for `agentOwners` are in 2.1.2.
+Checks the `agentOwners` text, converts it to ORNs, and sets the owners on the new agent. `NEWAGENT1` passes in `agentOrn`, `agentOwners`, `oktaOrgId` and `partitionForOrn`. The format and rules for `agentOwners` are in the `NewAgents` table subsection of 2.1.
 
 **1. Validate and look up the principals.** The flow looks for the `USR:` and `GRP:` prefixes and fails if both or neither are present. It then follows one of two paths. These steps use Okta connector cards, not direct API calls.
 
@@ -395,7 +395,7 @@ Assigns the agent's owners to its linked app. `NEWAGENT3` passes in `appId` (the
 
 **1. Read the owners.** The flow finds the agent's row in `NewAgents` by `agentName` and reads its `agentOwners` value. The owners therefore come from `NewAgents`, not from `PostStep1Agents`.
 
-**2. Validate.** The same rules apply as in `SUB02` (see 2.1.2): users or a group but not both, at most 5 users, and at most one group.
+**2. Validate.** The same rules apply as in `SUB02` (see the `NewAgents` table subsection of 2.1): users or a group but not both, at most 5 users, and at most one group.
 
 **3. Assign.** The flow follows one of two paths.
 
@@ -410,9 +410,9 @@ Unlike `SUB02`, the group lookup here has no exact-name check on the result. If 
 
 BUILDSTEP5 calls `UT00` for the org ID and partition, then reads every row of `PostStep2Agents` and runs `NEWAGENT5` for each, one at a time. `PostStep2Agents` is a temporary table that merges data from the original `NewAgents` table (the `resources`) and `PostStep1Agents` (the agent ID, ORN and client ID). BUILDSTEP2 builds it so that the original table is never altered.
 
-For each agent, `NEWAGENT5` skips the row if `resources` is blank. Otherwise it splits the list on commas and runs `SUB05` for each item. `SUB05` uses `UT05` to split the item into a type code and a name, and runs the matching flow for that type. That flow looks up the resource, builds the connection request body, and passes it to `SUB05z`, which creates the connection. As noted in 2.1.2, the resources must already exist.
+For each agent, `NEWAGENT5` skips the row if `resources` is blank. Otherwise it splits the list on commas and runs `SUB05` for each item. `SUB05` uses `UT05` to split the item into a type code and a name, and runs the matching flow for that type. That flow looks up the resource, builds the connection request body, and passes it to `SUB05z`, which creates the connection. As noted in the `NewAgents` table subsection of 2.1, the resources must already exist.
 
-The type codes and their flows are listed in 2.1.2. In summary:
+The type codes and their flows are listed in the `NewAgents` table subsection of 2.1. In summary:
 
 | Code | Resource | Flow |
 |---|---|---|
@@ -614,7 +614,7 @@ The flow stops with "Failed to find Service Account" unless the status is `200`,
 
 #### SUB05g - Connect Secret
 
-Connects the agent to an OPA-vaulted secret using STS. There is no API lookup: the name is matched against `secretName` in the `Secrets` table (see 2.1.2), and exactly one row must match ("Couldn't find a unique secret"). The flow builds the ORN from that row's `secretId` as `orn:<partitionForOrn>:pam:<oktaOrgId>:secrets:<secretId>`.
+Connects the agent to an OPA-vaulted secret using STS. There is no API lookup: the name is matched against `secretName` in the `Secrets` table (see the `NewAgents` table subsection of 2.1), and exactly one row must match ("Couldn't find a unique secret"). The flow builds the ORN from that row's `secretId` as `orn:<partitionForOrn>:pam:<oktaOrgId>:secrets:<secretId>`.
 
 **Connection body:**
 
@@ -677,12 +677,12 @@ This README documents the steps run in this iteration (BUILDSTEP1, BUILDSTEP2, B
 - **Agent connections (`AGT`) are incomplete.** `SUB05c` creates the A2A link from the new agent to the existing AI agent, but the Machine App connection is not shown in the UI. This has not been resolved (see 2.6).
 - **Agent gateway (`AGW`) is a placeholder.** It is accepted in `resources` but creates no connection.
 - **Credential types:** only `SECRET`, `PUBKEY` and `IGNORE` are supported (see 2.3).
-- **Existing objects are assumed.** The flows do not create owners, resources or the `Secrets` table entries (see 2.1.2).
+- **Existing objects are assumed.** The flows do not create owners, resources or the `Secrets` table entries (see the `NewAgents` table subsection of 2.1).
 - **App assignments are not maintained.** The agent's owners are assigned to its linked app when the agent is activated. Managing those assignments afterwards is up to you (see 2.5).
 
 **Points to check when adapting the flows**
 
-- `UT01` hard-codes the `okta` partition in the agent ORN (see 2.1.1).
+- `UT01` hard-codes the `okta` partition in the agent ORN (see the environment variables subsection of 2.1).
 - `SUB02` does not check the status of the owners call (see 2.2).
 - `SUB04a` finds a group with "First Matching Record" and no exact-name check (see 2.5).
 - Some details are not visible in the export, such as the source of the URL in the `SUB03b` activate call. These are marked where they occur.
