@@ -8,7 +8,7 @@ An Okta Workflows export that demonstrates the Okta for AI Agents (O4AA) APIs by
 
 > **Import note:** `UT00 - Env Vars` holds environment values (including the Okta org ID) used by the flows. Edit it for your tenant after importing.
 
-## Overview of the pipeline
+## 1. Overview of the pipeline
 
 The build runs as a series of manually triggered `BUILDSTEP` flows. Tables carry state between the steps.
 
@@ -54,13 +54,13 @@ block-beta
 
 **BUILDSTEP4** was intended for connecting machine apps. It is **not part of this iteration** and is not in the export.
 
-## Flow Steps in Detail
+## 2. Flow Steps in Detail
 
-### Setup Before Running the Steps
+### 2.1 Setup Before Running the Steps
 
 Two things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, and the rows in the `NewAgents` table.
 
-#### 1. Environment variables in `UT00 - Env Vars`
+#### 2.1.1 Environment variables in `UT00 - Env Vars`
 
 `UT00` is a helper flow that returns two values to the flows that call it. Edit the two **Assign** values in it for your tenant. Both are plain strings.
 
@@ -73,7 +73,7 @@ The exported file contains the original author's org ID. Replace it after import
 
 > **Check:** `UT01 - Create Agent ORN` hard-codes `okta` in the agent ORN (`orn:okta:directory:<orgId>:workload-principals:ai-agents:<id>`) and does not read `partitionForOrn`. If your org uses a different partition, edit `UT01` as well.
 
-#### 2. The `NewAgents` table
+#### 2.1.2 The `NewAgents` table
 
 One row per agent to create. All five columns are strings. `userAccessApp` and `resources` may be left blank. `agentName` and `agentOwners` must be filled (owners are required by `SUB02`). `agentDescription` is not validated by the flows.
 
@@ -123,11 +123,11 @@ For example: `"MCP:Salesforce MCP","CAS:Orders AS","SEC:db-password"`.
 
 The **`Secrets`** table is built manually. It holds one row for each secret that may be connected to an AI agent, with the secret's name (`secretName`) and its ID (`secretId`). An `SEC:<name>` entry in `resources` is matched against `secretName`, and the matching `secretId` is used to build the secret's ORN. The name must match exactly one row.
 
-## Contents of the export
+## 3. Contents of the export
 
 Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (307 cards in total).
 
-### Tables
+### 3.1 Tables
 | Table | Purpose | Columns |
 |---|---|---|
 | `NewAgents` | Definitions for new agents to be created (the CSV input) | `agentName`, `agentDescription`, `agentOwners`, `userAccessApp`, `resources` |
@@ -135,7 +135,7 @@ Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (30
 | `PostStep2Agents` | Used for the machine access apps and resources after client credentials are set | `agentName`, `agentWLPId`, `clientId`, `agentOrn`, `resources` |
 | `Secrets` | Manually built lookup of the secrets that may be connected to an agent (name to ID) | `secretName`, `secretId` |
 
-### Flows
+### 3.2 Flows
 Naming convention: `BUILDSTEPn` (top-level orchestrators) call `NEWAGENTn` (per-agent handlers), which call `SUBnn` (API-level building blocks). `UTnn` are utilities.
 
 | Group | Flows |
@@ -146,12 +146,12 @@ Naming convention: `BUILDSTEPn` (top-level orchestrators) call `NEWAGENTn` (per-
 | Resource connections | `SUB05` Connect a Resource (dispatcher); `SUB05a` MCP Server OAuth STS; `SUB05b` API Server OAuth STS; `SUB05c` Another AI Agent; `SUB05e` Custom AuthZ Server; `SUB05f` Service Account; `SUB05g` Secret; `SUB05z` Connect Resources |
 | Utilities | `UT00` Env Vars; `UT01` Create Agent ORN; `UT02` Build User ORN List; `UT03` Replicate step1 Table to step2 Table; `UT03a` Copy one record across; `UT04` Assign a user to an app; `UT05` Split resource |
 
-### Internal format
+### 3.3 Internal format
 The export is a single-line JSON "flopack" with `data.groups`, `data.configs`, `data.tables` and `data.flos`. Each flow uses the newer async format:
 - `methods` is the list of cards. Each has a `uuid`, an `address` (e.g. `root:kernel:control:0.0.1:callable`) and a `node.model` holding inputs, outputs and error policy.
 - `orderings` maps each card uuid to its successors (the execution graph).
 - `display.aliases` maps card ids to connector names (`okta`, `list`).
 - `tree` is empty (the flows use the newer Addressing module).
 
-## Status
+## 4. Status
 This README reflects the table/flow structure and call relationships read from the export. The individual API requests inside each `SUB` flow have not yet been documented here.
