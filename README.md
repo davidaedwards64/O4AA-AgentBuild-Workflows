@@ -690,3 +690,17 @@ This README documents the steps run in this iteration (BUILDSTEP1, BUILDSTEP2, B
 - `SUB02` does not check the status of the owners call (see 2.2).
 - `SUB04a` finds a group with "First Matching Record" and no exact-name check (see 2.5).
 - Some details are not visible in the export, such as the source of the URL in the `SUB03b` activate call. These are marked where they occur.
+
+**Hard-coded behaviour** (not configurable without editing the flows)
+
+- **Scopes:** `CAS` and `AGT` connections always use `ALL_SCOPES` with `["*"]`. MCP server and API server connections send no scopes.
+- **Protocols:** MCP server and API server connections are always STS with an access token. The client secret path always sets the linked app's `token_endpoint_auth_method` to `client_secret_basic`.
+- **Waits and limits:** `SUB01` always waits 10 seconds before reading the new agent back. `SUB02` searches at most 200 groups.
+- **ORNs:** only the partition comes from `UT00`. The other segments (`idp`, `directory`, `pam`) are fixed in the flows.
+- **Flow history:** `UT00`, `UT03` and `UT03a` have flow history logging switched off, so their runs are not recorded in the flow history.
+
+**Running the flows**
+
+- **No filtering or duplicate checks:** BUILDSTEP2, BUILDSTEP3 and BUILDSTEP5 process every row in their tables each time they run. BUILDSTEP1 does not check whether an agent already exists in Okta, so running it again may fail or create duplicates, depending on how Okta handles a repeated name.
+- **Timing of the `resources` copy:** `resources` is copied into `PostStep2Agents` when BUILDSTEP2 runs. If you change `resources` in `NewAgents` afterwards, run BUILDSTEP2 again before BUILDSTEP5. The owners used by BUILDSTEP3 are read from `NewAgents` when BUILDSTEP3 runs.
+- **Licensing:** setting owners uses a Governance API, so it requires Okta Identity Governance. The `SVC` and `SEC` resource types require Okta Privileged Access.
