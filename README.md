@@ -78,7 +78,7 @@ block-beta
 
 **Prerequisites.** The export file must be imported into an Okta Workflows folder, and there must be an Okta connector connection that the flows in that folder can use. The flows use the Okta connector for their API calls and for actions such as Read User and Search Groups. The export refers to a connection named `Okta (global)` but contains no credentials, so after importing, connect it (or choose an existing Okta connection) for the folder's flows. That connection must be authorized to call the Okta APIs used in the steps below.
 
-Two more things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, and the rows in the `NewAgents` table.
+Three more things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, the rows in the `NewAgents` table, and, if any secrets are to be connected to AI agents, the `Secrets` table. The `Secrets` table is described under `resources` in the `NewAgents` table subsection below.
 
 #### Environment variables in `UT00 - Env Vars`
 
