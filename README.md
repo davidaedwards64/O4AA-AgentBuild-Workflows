@@ -52,8 +52,6 @@ block-beta
 
 **Legend:** 🟦 table &nbsp; 🟩 BUILDSTEP flow (with the flows it calls) &nbsp; 🟨 manual step &nbsp; 🟪 input &nbsp; ⬜ skipped (dashed)
 
-**Where `PostStep2Agents` comes from:** it is populated by BUILDSTEP2 (via `UT03`, which clears it and copies each `PostStep1Agents` row across using `UT03a`). BUILDSTEP5 then reads it.
-
 **BUILDSTEP4** was intended for connecting machine apps. It is **not part of this iteration** and is not in the export.
 
 ## Contents of the export
