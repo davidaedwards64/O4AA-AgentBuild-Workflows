@@ -262,6 +262,81 @@ This is a public key, so it is safe to share. It contains only the public fields
 
 ![Example PostStep1Agents table](PostStep1Agents-table-example.png)
 
+### 2.4 BUILDSTEP2 - Client Registration for Agents
+
+BUILDSTEP2 reads every row of `PostStep1Agents` and runs `NEWAGENT2` for each row, one at a time. `NEWAGENT2` reads the row's `credType` and calls `SUB03a` for `SECRET` or `SUB03b` for `PUBKEY`. A row set to `IGNORE` is skipped, and any other value stops with "Invalid cred type specified". When all rows have been processed, BUILDSTEP2 calls `UT03`, which clears `PostStep2Agents` and then copies each `PostStep1Agents` row into it with `UT03a`. `UT03a` finds the agent's `NewAgents` row by `agentName` and adds its `resources` value, so the new table carries `agentName`, `agentWLPId`, `clientId`, `agentOrn` and `resources` for BUILDSTEP5.
+
+At the completion of BUILDSTEP2 each agent has its client credential set up and active, shown on the agent's **Client registration** page. The agents are still in STAGED status.
+
+**Example:** an agent with `credType` set to `SECRET`, which now has an active client secret.
+
+![Agent with an active client secret after BUILDSTEP2](After-BuildStep2-Secret.png)
+
+**Example:** an agent with `credType` set to `PUBKEY`, which now has an active public/private key.
+
+![Agent with an active public key after BUILDSTEP2](After-BuildStep2-PubKey.png)
+
+#### SUB03a - Get Client Secret
+
+Generates a client secret for the agent, switches the agent's linked OIDC app to use it, and saves the secret in the table row. `NEWAGENT2` passes in the `PostStep1Agents` row.
+
+**1. Generate the secret.** No request body is sent.
+
+`POST /workload-principals/api/v2/ai-agents/{agentWLPId}/credentials/secrets`
+
+The flow stops with "Failed to generate secret" (500) unless the status is `201`. From the response it picks `id`, `status` and `client_secret`.
+
+**2. Read the linked app.** The app is the one in the row's `clientId` column.
+
+`GET /oauth2/v1/clients/{clientId}`
+
+The flow stops with "Could not retrieve app" unless the status is `200`. It picks `client_id`, `client_name`, `client_uri`, `logo_uri`, `redirect_uris`, `post_logout_redirect_uris`, `response_types`, `grant_types` and `application_type`.
+
+**3. Change the app to use the client secret.** The flow sends back the same app settings with the token endpoint authentication method changed. The export builds only one path for these two calls, so this `PUT` goes to the same URL as the `GET`.
+
+`PUT /oauth2/v1/clients/{clientId}`
+
+```json
+{
+  "client_id": "<client_id>",
+  "client_name": "<client_name>",
+  "client_uri": "<client_uri>",
+  "logo_uri": "<logo_uri>",
+  "redirect_uris": ["<redirect_uris>"],
+  "post_logout_redirect_uris": ["<post_logout_redirect_uris>"],
+  "response_types": ["<response_types>"],
+  "grant_types": ["<grant_types>"],
+  "token_endpoint_auth_method": "client_secret_basic",
+  "application_type": "<application_type>"
+}
+```
+
+The flow stops with "Error changing app to client secret" unless the status is `200`.
+
+**4. Save the secret.** The flow writes `client_secret` to the `clientSecret` column of the agent's row in `PostStep1Agents`. The secret is stored there in plain text, which is another reason to treat the table as disposable.
+
+The `/oauth2/v1/clients` calls are the standard Okta OAuth client API, not an O4AA API.
+
+#### SUB03b - Set Public Key
+
+Adds the agent's public key and activates it. `NEWAGENT2` passes in the `PostStep1Agents` row, and the key is the JWK in its `pubKey` column.
+
+**1. Add the key.**
+
+`POST /workload-principals/api/v2/ai-agents/{agentWLPId}/credentials/jwks`
+
+The request body is the public key from `pubKey` (see 2.3). The flow stops with "Failed to apply public key" (500) unless the status is `201`. From the response it picks `id` (the new key's ID) and `status`.
+
+**2. Read the new key back.**
+
+`GET /workload-principals/api/v2/ai-agents/{agentWLPId}/credentials/jwks/{keyId}`
+
+**3. Activate the key.** No request body is sent.
+
+`POST <key URL>/lifecycle/activate`
+
+The URL for this call is built from a value in the previous response, followed by `/lifecycle/activate`. The export doesn't show which field is used, but it is presumably the key's own URL, which would make the call `POST /workload-principals/api/v2/ai-agents/{agentWLPId}/credentials/jwks/{keyId}/lifecycle/activate`. The flow stops with "Failed to activate key" (500) unless the status is `200`.
+
 ## 3. Contents of the export
 
 Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (307 cards in total).
