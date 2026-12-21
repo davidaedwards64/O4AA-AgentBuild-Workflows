@@ -91,7 +91,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 
 **`agentOwners`** is a comma-separated list of principals, each prefixed with its type. `SUB02 - Set Agent Owners` applies these rules:
 
-- Prefix users with `USR:` followed by the user's Okta login (the example uses an email address), and a group with `GRP:` followed by the group's name. For example `USR:alice@example.com,USR:bob@example.com` or `GRP:My-Owners-Group`.
+- Prefix users with `USR:` followed by the user's Okta login or user ID (the example uses an email address), and a group with `GRP:` followed by the group's name. For example `USR:alice@example.com,USR:bob@example.com` or `GRP:My-Owners-Group`.
 - Do **not** put quotes around the entries (unlike `resources`, where every item is quoted).
 - Use **either** users **or** a group. Mixing them fails with "Both users and groups specified"; supplying neither fails with "Neither users or group specified".
 - At most **5 users** ("More than 5 users specified").
@@ -122,6 +122,76 @@ Any other code fails with "Unknown resource type". Each lookup must match **exac
 For example: `"MCP:Salesforce MCP","CAS:Orders AS","SEC:db-password"`.
 
 The **`Secrets`** table is built manually. It holds one row for each secret that may be connected to an AI agent, with the secret's name (`secretName`) and its ID (`secretId`). An `SEC:<name>` entry in `resources` is matched against `secretName`, and the matching `secretId` is used to build the secret's ORN. The name must match exactly one row.
+
+### 2.2 BUILDSTEP1 - Read List and Create Agents
+
+BUILDSTEP1 is the first flow to run. It clears `PostStep1Agents`, calls `UT00` for the org ID and partition, reads every row of `NewAgents`, and runs `NEWAGENT1` for each row, one at a time. For each agent, `NEWAGENT1` picks the `agentName`, `agentDescription`, `agentOwners` and `userAccessApp` values from the row, then calls `SUB01` to create the agent, `UT01` to build the agent's ORN, and `SUB02` to set its owners. It then writes a row to `PostStep1Agents` with `agentName`, `agentWLPId`, `clientId` and `agentOrn`. The `credType`, `pubKey` and `clientSecret` columns are left empty for the later steps.
+
+#### SUB01 - Create Agent Profile
+
+Creates the agent and reads it back to get its IDs. `NEWAGENT1` passes in `agentName`, `agentDesc` and `userAccessApp`; the flow returns `agentId` and `linkedAppId`.
+
+**1. Create the agent.** If `userAccessApp` is empty, the flow builds a `NEW_OIDC_APP` sign-on provider; otherwise it builds an `EXISTING_APP` one with that value as `appInstanceId` (see the `userAccessApp` table in 2.1.2).
+
+`POST /workload-principals/api/v2/ai-agents`
+
+```json
+{
+  "profile": {
+    "name": "<agentName>",
+    "description": "<agentDescription>"
+  },
+  "signOnProvider": {
+    "type": "NEW_OIDC_APP"
+  }
+}
+```
+
+For an existing app, `signOnProvider` is instead:
+
+```json
+{ "type": "EXISTING_APP", "appInstanceId": "<userAccessApp>" }
+```
+
+The flow stops with "Agent creation failed" (500) unless the response status is `201`.
+
+**2. Read the agent back.** The flow waits 10 seconds, then searches for the agent by name and takes the first result.
+
+`GET /workload-principals/api/v2/ai-agents`
+
+| Query parameter | Value |
+|---|---|
+| `search` | `profile.name eq "<agentName>"` |
+
+From that result it picks `id`, `oauthClient.clientId` and `signOnProvider.appInstanceId`, and returns `agentId` and `linkedAppId` to `NEWAGENT1`. The export doesn't show which of the picked values feeds `linkedAppId`. Because the search is by name and only the first result is used, a duplicate `agentName` could return the wrong agent.
+
+#### SUB02 - Set Agent Owners
+
+Checks the `agentOwners` text, converts it to ORNs, and sets the owners on the new agent. `NEWAGENT1` passes in `agentOrn`, `agentOwners`, `oktaOrgId` and `partitionForOrn`. The format and rules for `agentOwners` are in 2.1.2.
+
+**1. Validate and look up the principals.** The flow looks for the `USR:` and `GRP:` prefixes and fails if both or neither are present. It then follows one of two paths. These steps use Okta connector cards, not direct API calls.
+
+| Owners | What the flow does |
+|---|---|
+| Users | Splits the list on commas and fails if there are more than 5. `UT02` is run for each user: it takes the text after `USR:`, reads the user with a **Read User** card (accepts a user ID or a login), and builds `orn:<partition>:directory:<orgId>:users:<userId>`. |
+| Group | Fails if more than one group is given. Removes `GRP:`, finds the group with a **Search Groups** card (first 200 matches on `profile.name`) and an exact match on `Profile.Name`, and builds `orn:<partition>:directory:<orgId>:groups:<groupId>`. |
+
+**2. Set the owners.** The flow posts the principal ORNs and the agent's ORN to the governance API.
+
+`POST /governance/api/v1/resource-owners`
+
+```json
+{
+  "principalOrns": [
+    "orn:<partition>:directory:<orgId>:users:<userId>"
+  ],
+  "resourceOrns": [
+    "<agentOrn>"
+  ]
+}
+```
+
+`principalOrns` holds the user ORNs, or the single group ORN. `resourceOrns` holds the new agent's ORN, which `UT01` built as `orn:okta:directory:<orgId>:workload-principals:ai-agents:<agentId>`. The flow doesn't check the response status of this call, so a failure here won't stop the run.
 
 ## 3. Contents of the export
 
