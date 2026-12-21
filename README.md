@@ -213,6 +213,55 @@ Example body, with two user owners:
 
 Note that this API is a Governance API from Okta Identity Governance, not a standard O4AA API.
 
+### 2.3 Setup for Client Credentials
+
+This is the manual step between BUILDSTEP1 and BUILDSTEP2 in the diagram. After BUILDSTEP1 has run, the first output table, `PostStep1Agents`, holds one row per new agent. It is where you specify the client credentials for each agent.
+
+It is kept separate from `NewAgents` because it is disposable. `NewAgents` is the permanent definition of the agents you want, whereas `PostStep1Agents` is cleared at the start of every BUILDSTEP1 run and rebuilt from `NewAgents`. Re-running BUILDSTEP1 therefore discards anything you entered here, including a generated `clientSecret`.
+
+| Column | Filled by | Contents |
+|---|---|---|
+| `agentName` | BUILDSTEP1 | The agent's name, copied from `NewAgents` |
+| `agentWLPId` | BUILDSTEP1 | The agent's ID (`wlp...`) |
+| `clientId` | BUILDSTEP1 | The client ID of the OIDC app the agent is linked to (`0oa...`) |
+| `agentOrn` | BUILDSTEP1 | The agent's ORN |
+| `credType` | **You** | How the agent will authenticate. See below. |
+| `pubKey` | **You** | The public key, when `credType` is `PUBKEY`. Leave blank otherwise. |
+| `clientSecret` | BUILDSTEP2 | The generated client secret, when `credType` is `SECRET` |
+
+#### `credType` values
+
+`NEWAGENT2` reads `credType` for each row and acts on the following values. Use the upper-case spelling shown.
+
+| Value | What BUILDSTEP2 does |
+|---|---|
+| `SECRET` | The workflows generate a client secret for the agent to use, and write it back to the `clientSecret` column. |
+| `PUBKEY` | The public key in `pubKey` is applied to the agent. The key was generated outside the workflows, from a private key that you keep. |
+| `IGNORE` | The row is skipped and no credentials are set for that agent. |
+
+Any other value (including a blank) fails with "Invalid cred type specified".
+
+#### `pubKey` format
+
+`pubKey` holds a public key in JSON Web Key (JWK) format, pasted into the cell as text. For example:
+
+```json
+{
+  "kty": "RSA",
+  "alg": "RS256",
+  "use": "sig",
+  "kid": "key-1",
+  "e": "AQAB",
+  "n": "xZypZi00O7IC_9XnSxIfmDrps_uLYXziyDnJUk6NFdVQgkQt3e6yisFlkw0VFn0JbHkOCMgIAFMbEND6hXDo1Jy3YeViXzr9SABP3CbJWNgvWX4TIFwjKCpa_VEjobGahGU-nDTpZgkxaDdTH2krHG-SO7SUabiN3Lg0Z46iw23vim9cSNwX7Z6BqGxDzbmajdcdRBglclR-nhaWhzIhXIPv4Jdyc4SZOpV9HFGScLfcGpr0EHZltDfG7OF3JPgoyJ9_AjBIMdnkrXKW5JuVc8kDWEBfZXzHXx-BrcIjyOssTkptxCezAQSYxe_FJ3xqR_Xfyn4xDYKT19J3HUtfVw"
+}
+```
+
+This is a public key, so it is safe to share. It contains only the public fields (`kty`, `alg`, `use`, `kid`, `e`, `n`). Never paste the private key, which would also contain fields such as `d`, `p` and `q`.
+
+**Example:** `PostStep1Agents` after BUILDSTEP1, with `credType` (and `pubKey`, for the second agent) entered and BUILDSTEP2 not yet run.
+
+![Example PostStep1Agents table](PostStep1Agents-table-example.png)
+
 ## 3. Contents of the export
 
 Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (307 cards in total).
