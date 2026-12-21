@@ -337,6 +337,57 @@ The request body is the public key from `pubKey` (see 2.3). The flow stops with 
 
 The URL for this call is built from a value in the previous response, followed by `/lifecycle/activate`. The export doesn't show which field is used, but it is presumably the key's own URL, which would make the call `POST /workload-principals/api/v2/ai-agents/{agentWLPId}/credentials/jwks/{keyId}/lifecycle/activate`. The flow stops with "Failed to activate key" (500) unless the status is `200`.
 
+### 2.5 BUILDSTEP3 - Activate Agents and Assign Users
+
+BUILDSTEP3 reads every row of `PostStep1Agents` and runs `NEWAGENT3` for each, one at a time. `NEWAGENT3` takes the row's `agentWLPId`, `agentName` and `clientId`, then calls `SUB04` to activate the agent, followed by `SUB04a` to assign users to the agent's linked OIDC app (the app in the `clientId` column).
+
+The order matters: users cannot be assigned to the linked app unless the agent is `ACTIVE`, so the agent is activated first.
+
+As a design choice for this sample set of workflows, the users assigned to the linked app are the agent's **owners** (the `agentOwners` value from `NewAgents`). After that, managing the users assigned to these apps is up to you; the workflows do not maintain them.
+
+At the completion of BUILDSTEP3 each agent is ACTIVE and its owners are assigned to its linked app.
+
+**Agent1** (owner is a group): the agent is ACTIVE, and the User access page shows the assignments.
+
+![DAE WF Agent1 after BUILDSTEP3: ACTIVE with users and groups assigned](After-BuildStep3-Agent1.png)
+
+The linked app's Assignments tab for Agent1:
+
+![Assignments on the DAE WF Agent1 linked app](After-BuildStep3-App1.png)
+
+**Agent2** (owners are two users): the agent is ACTIVE with 2 individual users assigned.
+
+![DAE WF Agent2 after BUILDSTEP3: ACTIVE with 2 individual users assigned](After-BuildStep3-Agent2.png)
+
+The linked app's Assignments tab for Agent2:
+
+![Assignments on the DAE WF Agent2 linked app](After-BuildStep3-App2.png)
+
+#### SUB04 - Activate Agent
+
+Activates the agent. `NEWAGENT3` passes in the agent's ID (`agentWLPId`).
+
+`POST /workload-principals/api/v1/ai-agents/{agentWLPId}/lifecycle/activate`
+
+No request body or query is sent. The flow stops with "Agent activation failed" (500) unless the status is `202`. A `202` means the request was accepted; the flow does not poll for the activation to finish. Note that this call uses the **v1** path, unlike the v2 paths used in the earlier steps.
+
+#### SUB04a - Set OIDC App Assignments
+
+Assigns the agent's owners to its linked app. `NEWAGENT3` passes in `appId` (the `clientId` column) and `agentName`. This flow makes no direct HTTP calls. It uses Okta connector actions to read users and groups and to assign them to the app.
+
+**1. Read the owners.** The flow finds the agent's row in `NewAgents` by `agentName` and reads its `agentOwners` value. The owners therefore come from `NewAgents`, not from `PostStep1Agents`.
+
+**2. Validate.** The same rules apply as in `SUB02` (see 2.1.2): users or a group but not both, at most 5 users, and at most one group.
+
+**3. Assign.** The flow follows one of two paths.
+
+| Owners | What the flow does |
+|---|---|
+| Users | `UT04` is run for each user. It takes the text after `USR:`, reads the user with a **Read User** card (login or user ID), and assigns that user to the app with an **Assign User to Application for SSO** card. |
+| Group | Removes `GRP:`, finds the group with a **Search Groups** card set to "First Matching Record", and assigns it to the app with an **Assign Group to Application** card. |
+
+Unlike `SUB02`, the group lookup here has no exact-name check on the result. If more than one group's name matches the search text, the first match is the one assigned.
+
 ## 3. Contents of the export
 
 Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (307 cards in total).
