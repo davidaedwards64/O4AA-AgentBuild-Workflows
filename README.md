@@ -37,12 +37,12 @@ block-beta
     B4 --> B5
     T3 --> B5
 
-    classDef input fill:#ede9fe,stroke:#7c3aed,color:#1f2937
-    classDef table fill:#dbeafe,stroke:#2563eb,color:#1f2937
-    classDef manual fill:#fef3c7,stroke:#d97706,color:#1f2937
-    classDef step fill:#dcfce7,stroke:#16a34a,color:#1f2937
-    classDef skipped fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280
-    classDef note fill:#ffffff,stroke:#d1d5db,color:#374151
+    classDef input font-size:22px,fill:#ede9fe,stroke:#7c3aed,color:#1f2937
+    classDef table font-size:22px,fill:#dbeafe,stroke:#2563eb,color:#1f2937
+    classDef manual font-size:22px,fill:#fef3c7,stroke:#d97706,color:#1f2937
+    classDef step font-size:22px,fill:#dcfce7,stroke:#16a34a,color:#1f2937
+    classDef skipped font-size:22px,fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280
+    classDef note font-size:18px,fill:#ffffff,stroke:#d1d5db,color:#374151
     class CSV input
     class T1,T2,T3 table
     class M manual
