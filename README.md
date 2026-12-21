@@ -116,7 +116,7 @@ Any other code fails with "Unknown resource type". Each lookup must match **exac
 
 For example: `MCP:Salesforce MCP,CAS:Orders AS,SEC:db-password`.
 
-The `SEC` code needs a row in the **`Secrets`** table (`secretName`, `secretId`) for each secret. That table is not filled by any flow, so populate it before running BUILDSTEP5.
+The **`Secrets`** table is built manually. It holds one row for each secret that may be connected to an AI agent, with the secret's name (`secretName`) and its ID (`secretId`). An `SEC:<name>` entry in `resources` is matched against `secretName`, and the matching `secretId` is used to build the secret's ORN. The name must match exactly one row.
 
 ## Contents of the export
 
@@ -128,7 +128,7 @@ Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (30
 | `NewAgents` | Definitions for new agents to be created (the CSV input) | `agentName`, `agentDescription`, `agentOwners`, `userAccessApp`, `resources` |
 | `PostStep1Agents` | Holding table for newly created agents | `agentName`, `agentWLPId`, `clientId`, `agentOrn`, `credType`, `pubKey`, `clientSecret` |
 | `PostStep2Agents` | Used for the machine access apps and resources after client credentials are set | `agentName`, `agentWLPId`, `clientId`, `agentOrn`, `resources` |
-| `Secrets` | Secret name to ID lookup | `secretName`, `secretId` |
+| `Secrets` | Manually built lookup of the secrets that may be connected to an agent (name to ID) | `secretName`, `secretId` |
 
 ### Flows
 Naming convention: `BUILDSTEPn` (top-level orchestrators) call `NEWAGENTn` (per-agent handlers), which call `SUBnn` (API-level building blocks). `UTnn` are utilities.
