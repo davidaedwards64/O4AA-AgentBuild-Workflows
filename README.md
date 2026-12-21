@@ -92,6 +92,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 **`agentOwners`** is a comma-separated list of principals, each prefixed with its type. `SUB02 - Set Agent Owners` applies these rules:
 
 - Prefix users with `USR:` followed by the user's Okta login (the example uses an email address), and a group with `GRP:` followed by the group's name. For example `USR:alice@example.com,USR:bob@example.com` or `GRP:My-Owners-Group`.
+- Do **not** put quotes around the entries (unlike `resources`, where every item is quoted).
 - Use **either** users **or** a group. Mixing them fails with "Both users and groups specified"; supplying neither fails with "Neither users or group specified".
 - At most **5 users** ("More than 5 users specified").
 - At most **one group** ("More than one group").
@@ -104,7 +105,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 | Blank | The agent is created with `signOnProvider.type = NEW_OIDC_APP`, so Okta creates a new OIDC app for it. |
 | An app instance ID | The agent is created with `signOnProvider.type = EXISTING_APP` and `appInstanceId` set to that value, so the new agent is attached to that app. The ID must be of an existing app. |
 
-**`resources`** is a comma-separated list of `TYPE:name` items. `NEWAGENT5` splits the list on commas, and `SUB05 - Connect a Resource` calls `UT05 - Split resource`, which removes the **first and last character** of each item and then splits the rest on `:` into the type code and the name. **Each item must therefore be wrapped in double quotes**, as in the example above: `"MCP:My MCP Server"`. Without the quotes, the first and last letters of the item are cut off. Because `,` and `:` are the delimiters, avoid them inside names.
+**`resources`** is a comma-separated list of `TYPE:name` items. `NEWAGENT5` splits the list on commas, and `SUB05 - Connect a Resource` calls `UT05 - Split resource`, which removes the **first and last character** of each item and then splits the rest on `:` into the type code and the name. **Each item must therefore be wrapped in double quotes**, as in the example above: `"MCP:My MCP Server"`. This is different from `agentOwners`, whose entries are **not** quoted. Without the quotes, the first and last letters of the item are cut off. Because `,` and `:` are the delimiters, avoid them inside names.
 
 | Code | Name to give | What happens | Flow |
 |---|---|---|---|
