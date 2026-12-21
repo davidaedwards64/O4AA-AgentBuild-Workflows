@@ -265,6 +265,8 @@ Any other value (including a blank) fails with "Invalid cred type specified".
 
 #### `pubKey` format
 
+> **Note:** Workflows does not have a mechanism to generate and save private/public key pairs, so this section assumes this is done externally and the public key is passed into the flows via the table.
+
 `pubKey` holds a public key in JSON Web Key (JWK) format, pasted into the cell as text. For example:
 
 ```json
