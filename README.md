@@ -60,7 +60,7 @@ block-beta
 
 Two things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, and the rows in the `NewAgents` table.
 
-#### 2.1.1 Environment variables in `UT00 - Env Vars`
+#### Environment variables in `UT00 - Env Vars`
 
 `UT00` is a helper flow that returns two values to the flows that call it. Edit the two **Assign** values in it for your tenant. Both are plain strings.
 
@@ -73,7 +73,7 @@ The exported file contains the original author's org ID. Replace it after import
 
 > **Check:** `UT01 - Create Agent ORN` hard-codes `okta` in the agent ORN (`orn:okta:directory:<orgId>:workload-principals:ai-agents:<id>`) and does not read `partitionForOrn`. If your org uses a different partition, edit `UT01` as well.
 
-#### 2.1.2 The `NewAgents` table
+#### The `NewAgents` table
 
 One row per agent to create. All five columns are strings. `userAccessApp` and `resources` may be left blank. `agentName` and `agentOwners` must be filled (owners are required by `SUB02`). `agentDescription` is not validated by the flows.
 
