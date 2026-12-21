@@ -503,6 +503,8 @@ The same as `SUB05a`, but for an API server (shown in the console as an applicat
 
 Connects the agent to another AI agent through that agent's A2A server, using identity assertion. The name is the other agent's `profile.name`. The other agent must already have an A2A server.
 
+> **Warning:** this section only results in the A2A link showing from the new agent to the existing AI agent. It does not show the Machine App connection from the new agent to the AI agent in the UI. This has not been resolved.
+
 **1. Find the agent.**
 
 `GET /workload-principals/api/v2/ai-agents`
