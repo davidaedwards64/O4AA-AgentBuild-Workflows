@@ -33,8 +33,7 @@ block-beta
     M --> B2
     B2 --> B3
     B2 --> T3
-    B3 --> B4
-    B4 --> B5
+    B3 --> B5
     T3 --> B5
 
     classDef input font-size:22px,fill:#ede9fe,stroke:#7c3aed,color:#1f2937
