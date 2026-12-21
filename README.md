@@ -2,6 +2,8 @@
 
 An Okta Workflows export that demonstrates the Okta for AI Agents (O4AA) APIs by building AI Agent objects from an input table (fed from a CSV).
 
+> **Important:** this is sample code and is not officially supported by Okta. It is shared to help customers build their own import mechanisms, and it may contain errors. Review and test it in a non-production tenant before relying on it.
+
 - **Export file:** [`o4AaBuildAgents.folder`](o4AaBuildAgents.folder), a Workflows folder export (`flopack` v1.6.0, created 2026-12-21)
 - **Folder name in Workflows:** `O4AA Build Agents`: "A set of flows to build AI Agent objects based on a CSV feed."
 - **Connection used:** one `Okta (global)` connection reference. No credentials are included in the export; re-authorise the connection after importing.
