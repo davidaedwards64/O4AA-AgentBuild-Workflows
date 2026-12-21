@@ -197,6 +197,22 @@ Checks the `agentOwners` text, converts it to ORNs, and sets the owners on the n
 
 `principalOrns` holds the user ORNs, or the single group ORN. `resourceOrns` holds the new agent's ORN, which `UT01` built as `orn:okta:directory:<orgId>:workload-principals:ai-agents:<agentId>`. The flow doesn't check the response status of this call, so a failure here won't stop the run.
 
+Example body, with two user owners:
+
+```json
+{
+  "principalOrns": [
+    "orn:okta:directory:00or4k1xtvlY3uTN31d7:users:00uttth3gaGpYcHfS1d7",
+    "orn:okta:directory:00or4k1xtvlY3uTN31d7:users:00ur4kbpj2e2dHQbG1d7"
+  ],
+  "resourceOrns": [
+    "orn:okta:directory:00or4k1xtvlY3uTN31d7:workload-principals:ai-agents:wlp17i6drfqClgMKB1d8"
+  ]
+}
+```
+
+Note that this API is a Governance API from Okta Identity Governance, not a standard O4AA API.
+
 ## 3. Contents of the export
 
 Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (307 cards in total).
