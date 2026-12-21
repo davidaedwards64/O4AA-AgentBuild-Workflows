@@ -85,6 +85,8 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 | `userAccessApp` | Optional. See below. |
 | `resources` | Optional. The resources to connect the agent to (used by BUILDSTEP5). If blank, BUILDSTEP5 makes no connections for that agent. See below. |
 
+> **Note:** the flows assume that every owner and resource named in a row **already exists**. They only look these up. They do not create users, groups, MCP servers, API servers, other agents, authorization servers, service accounts or secrets.
+
 **Example:** two rows in the `NewAgents` table.
 
 ![Example NewAgents table](NewAgents-table-example.png)
@@ -113,7 +115,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 | `RES` | Display name of an API server | Same, for an `API_SERVER` | `SUB05b` |
 | `AGT` | Name of another AI agent | Finds the agent by `profile.name`, then its A2A server, and creates an `A2A_SERVER` connection with `IDENTITY_ASSERTION` and `ALL_SCOPES`. The target agent must already have an A2A server. | `SUB05c` |
 | `CAS` | Name of a custom authorization server | Searches `/api/v1/authorizationServers?q=<name>` and creates an `IDENTITY_ASSERTION` connection with `ALL_SCOPES` | `SUB05e` |
-| `SVC` | Name of an OPA service account | Searches for the service account by name (passed as `match`, with the agent's WLP ID and `STS` / `SERVICE_ACCOUNT`), then builds its ORN as `<app ORN>:service_accounts:<id>` with `:idp:` changed to `:pam:`, and creates a `SERVICE_ACCOUNT` connection using STS | `SUB05f` |
+| `SVC` | Name of an OPA service account | Searches `/privileged-access/api/v1/service-accounts` with `match=<name>`, builds the account's ORN from the result, and creates a `SERVICE_ACCOUNT` connection using STS | `SUB05f` |
 | `SEC` | Name of an OPA secret | Looks the name up in the `Secrets` table and creates a `VAULT_SECRET` connection using STS | `SUB05g` |
 | `AGW` | (agent gateway) | **Not implemented.** The branch is an empty placeholder and creates no connection. | none |
 
@@ -387,6 +389,235 @@ Assigns the agent's owners to its linked app. `NEWAGENT3` passes in `appId` (the
 | Group | Removes `GRP:`, finds the group with a **Search Groups** card set to "First Matching Record", and assigns it to the app with an **Assign Group to Application** card. |
 
 Unlike `SUB02`, the group lookup here has no exact-name check on the result. If more than one group's name matches the search text, the first match is the one assigned.
+
+### 2.6 BUILDSTEP5 - Connect Resources for Agents
+
+BUILDSTEP5 calls `UT00` for the org ID and partition, then reads every row of `PostStep2Agents` and runs `NEWAGENT5` for each, one at a time. `PostStep2Agents` is a temporary table that merges data from the original `NewAgents` table (the `resources`) and `PostStep1Agents` (the agent ID, ORN and client ID). BUILDSTEP2 builds it so that the original table is never altered.
+
+For each agent, `NEWAGENT5` skips the row if `resources` is blank. Otherwise it splits the list on commas and runs `SUB05` for each item. `SUB05` uses `UT05` to split the item into a type code and a name, and runs the matching flow for that type. That flow looks up the resource, builds the connection request body, and passes it to `SUB05z`, which creates the connection. As noted in 2.1.2, the resources must already exist.
+
+The type codes and their flows are listed in 2.1.2. In summary:
+
+| Code | Resource | Flow |
+|---|---|---|
+| `MCP` | MCP server | `SUB05a` |
+| `RES` | API server (application) | `SUB05b` |
+| `AGT` | Another AI agent (A2A) | `SUB05c` |
+| `CAS` | Custom authorization server | `SUB05e` |
+| `SVC` | OPA service account | `SUB05f` |
+| `SEC` | OPA secret | `SUB05g` |
+
+At the completion of BUILDSTEP5 each agent has its resource connections, shown on the agent's **Resource connections** page.
+
+**Agent1:** two MCP server connections and a secret.
+
+![DAE WF Agent1 resource connections: two MCP servers and a secret](After-BuildStep5-Agent1.png)
+
+**Agent2:** a service account, a custom authorization server, an application (an API server) and an AI agent (an A2A connection).
+
+![DAE WF Agent2 resource connections: service account, authorization server, application and AI agent](After-BuildStep5-Agent2.png)
+
+#### SUB05 - Connect a Resource
+
+The dispatcher. `NEWAGENT5` passes in the agent's row (`agentObj`), the current resource item (`currentRes`), `orgId` and `partitionForOrn`.
+
+`UT05` removes the first and last character of the item (the double quotes) and splits the rest on `:` into `resourceType` and `resourceName`. `SUB05` then compares `resourceType` with the codes in the table above and calls the matching flow, passing in the agent row and the resource name (and the org ID and partition where that flow needs them).
+
+- `AGW` (agent gateway) is an empty placeholder that creates no connection.
+- Any other code fails with "Unknown resource type" (500).
+- There is no `SUB05d` in the export.
+
+#### SUB05a - Connect MCP Server OAuth STS
+
+Connects the agent to an MCP server using brokered access (STS) with an access token. The name is the MCP server's display name.
+
+**1. Find the MCP server.**
+
+`GET /resource-servers/api/v2/mcp-servers`
+
+| Query parameter | Value |
+|---|---|
+| `search` | `metadata.displayName eq "<name>"` |
+
+The flow stops with "Failed to find MCP Server" unless the status is `200`, and with "Could not uniquely identify MCP Server" unless exactly one server is returned. It keeps the server's `orn`.
+
+**2. Find its client auth settings.** The flow does not check the status of this call.
+
+`GET /resource-servers/api/v2/client-auth-settings`
+
+| Query parameter | Value |
+|---|---|
+| `search` | `resourceOrn eq "<MCP server orn>"` |
+
+It takes the first result's `id` and builds `<authSettingsOrn>` as `orn:<partitionForOrn>:idp:<oktaOrgId>:client-auth-settings:<id>`.
+
+**3. Connection body** (sent by `SUB05z`):
+
+```json
+{
+  "actor": { "wlpId": "<agentWLPId>" },
+  "protocol": {
+    "protocolType": "STS",
+    "credential": {
+      "credentialType": "ACCESS_TOKEN",
+      "orn": "<authSettingsOrn>"
+    }
+  },
+  "resource": {
+    "resourceType": "MCP_SERVER",
+    "orn": "<MCP server orn>"
+  },
+  "resourceIdentifier": "<authSettingsOrn>"
+}
+```
+
+#### SUB05b - Connect API Server OAuth STS
+
+The same as `SUB05a`, but for an API server (shown in the console as an application). The name is the API server's display name.
+
+**1.** `GET /resource-servers/api/v2/api-servers` with `search` = `metadata.displayName eq "<name>"`. The flow stops with "Failed to find API Server" unless the status is `200`, and with "Could not uniquely identify API Server" unless exactly one is returned.
+
+**2.** The client auth settings lookup is identical to `SUB05a` (`GET /resource-servers/api/v2/client-auth-settings` with `search` = `resourceOrn eq "<API server orn>"`).
+
+**3. Connection body:**
+
+```json
+{
+  "actor": { "wlpId": "<agentWLPId>" },
+  "protocol": {
+    "protocolType": "STS",
+    "credential": {
+      "credentialType": "ACCESS_TOKEN",
+      "orn": "<authSettingsOrn>"
+    }
+  },
+  "resource": {
+    "resourceType": "API_SERVER",
+    "orn": "<API server orn>"
+  },
+  "resourceIdentifier": "<authSettingsOrn>"
+}
+```
+
+#### SUB05c - Connect Another AI Agent
+
+Connects the agent to another AI agent through that agent's A2A server, using identity assertion. The name is the other agent's `profile.name`. The other agent must already have an A2A server.
+
+**1. Find the agent.**
+
+`GET /workload-principals/api/v2/ai-agents`
+
+| Query parameter | Value |
+|---|---|
+| `search` | `profile.name eq "<name>"` |
+
+The flow stops unless the status is `200` and exactly one agent is returned. (Both error messages say "API Server"; the text was copied from `SUB05b`.) It keeps the agent's `id`.
+
+**2. Read its A2A server.** The A2A server uses the same ID as the agent.
+
+`GET /resource-servers/api/v2/a2a-servers/{id}`
+
+The flow stops with "A2A object for Agent not found" unless the status is `200`. It keeps the server's `orn`.
+
+**3. Find its authorization server.** The flow does not check the status of this call.
+
+`GET /resource-servers/api/v2/a2a-servers/{id}/authorization-servers`
+
+It takes the first result and keeps its `authorizationServer.orn`.
+
+**4. Connection body:**
+
+```json
+{
+  "actor": { "wlpId": "<agentWLPId>" },
+  "protocol": {
+    "protocolType": "IDENTITY_ASSERTION",
+    "scopeCondition": "ALL_SCOPES",
+    "scopes": ["*"]
+  },
+  "resource": {
+    "resourceType": "A2A_SERVER",
+    "orn": "<A2A server orn>"
+  },
+  "authorizationServer": { "orn": "<authorizationServer orn>" }
+}
+```
+
+#### SUB05e - Connect Custom AuthZ Server
+
+Connects the agent to a custom authorization server, using identity assertion with all scopes. The name is used as a search on the authorization server's name.
+
+**1. Find the authorization server.** This is the standard Okta API, not an O4AA API.
+
+`GET /api/v1/authorizationServers?q=<name>`
+
+The flow stops with "Failed to find Custom AS" unless the status is `200`, and with "Could not uniquely identify Custom AS" unless exactly one is returned. Because `q` is a search, a name that also matches other servers will fail the uniqueness check. The flow builds `<authorizationServerOrn>` as `orn:<partitionForOrn>:idp:<oktaOrgId>:authorization_servers:<id>`.
+
+**2. Connection body.** There is no `resource` object, only the authorization server:
+
+```json
+{
+  "actor": { "wlpId": "<agentWLPId>" },
+  "protocol": {
+    "protocolType": "IDENTITY_ASSERTION",
+    "scopeCondition": "ALL_SCOPES",
+    "scopes": ["*"]
+  },
+  "authorizationServer": { "orn": "<authorizationServerOrn>" }
+}
+```
+
+#### SUB05f - Connect Service Account
+
+Connects the agent to an OPA-vaulted service account using STS. The name is searched for in Okta Privileged Access.
+
+**1. Find the service account.** This is an Okta Privileged Access API, not an O4AA API.
+
+`GET /privileged-access/api/v1/service-accounts`
+
+| Query parameter | Value |
+|---|---|
+| `match` | `<name>` |
+
+The flow stops with "Failed to find Service Account" unless the status is `200`, and with "Could not uniquely identify Service Account" unless exactly one is returned. From the result it builds the account's ORN as `<containerOrn>:service_accounts:<id>`, then changes the first `:idp:` to `:pam:`.
+
+**2. Connection body:**
+
+```json
+{
+  "actor": { "wlpId": "<agentWLPId>" },
+  "protocol": { "protocolType": "STS" },
+  "resource": {
+    "resourceType": "SERVICE_ACCOUNT",
+    "orn": "<service account orn>"
+  }
+}
+```
+
+#### SUB05g - Connect Secret
+
+Connects the agent to an OPA-vaulted secret using STS. There is no API lookup: the name is matched against `secretName` in the `Secrets` table (see 2.1.2), and exactly one row must match ("Couldn't find a unique secret"). The flow builds the ORN from that row's `secretId` as `orn:<partitionForOrn>:pam:<oktaOrgId>:secrets:<secretId>`.
+
+**Connection body:**
+
+```json
+{
+  "actor": { "wlpId": "<agentWLPId>" },
+  "protocol": { "protocolType": "STS" },
+  "resource": {
+    "resourceType": "VAULT_SECRET",
+    "orn": "<secret orn>"
+  }
+}
+```
+
+#### SUB05z - Connect Resources
+
+The common step that creates every connection. Each of `SUB05a` to `SUB05g` passes it the body it has built (`bodyObj`), shown above.
+
+`POST /resource-connections/api/v2/connections`
+
+The request body is the object built by the calling flow. The flow stops with an error unless the status is `201`.
 
 ## 3. Contents of the export
 
