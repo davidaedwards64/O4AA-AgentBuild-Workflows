@@ -12,64 +12,39 @@ An Okta Workflows export that demonstrates the Okta for AI Agents (O4AA) APIs by
 
 The build runs as a series of manually triggered `BUILDSTEP` flows. Tables carry state between the steps.
 
+```mermaid
+flowchart TD
+    CSV(["CSV feed"]):::input
+    T1[("<b>NewAgents</b><br/>agentName, agentDescription,<br/>agentOwners, userAccessApp, resources")]:::table
+    B1["<b>BUILDSTEP1</b><br/>Read List and Create Agents<br/><i>NEWAGENT1 per agent: SUB01 create profile,<br/>SUB02 set owners, UT01 build agent ORN</i>"]:::step
+    T2[("<b>PostStep1Agents</b><br/>agentName, agentWLPId, clientId, agentOrn,<br/>credType, pubKey, clientSecret")]:::table
+    M["<b>MANUAL</b><br/>Set credType and pubKey<br/>on each PostStep1Agents row"]:::manual
+    B2["<b>BUILDSTEP2</b><br/>Client Registration for Agents<br/><i>NEWAGENT2 per agent: SUB03b set public key,<br/>SUB03a get client secret</i>"]:::step
+    T3[("<b>PostStep2Agents</b><br/>agentName, agentWLPId, clientId,<br/>agentOrn, resources")]:::table
+    B3["<b>BUILDSTEP3</b><br/>Activate Agents and Assign Users<br/><i>NEWAGENT3 per agent: SUB04 activate,<br/>SUB04a set OIDC app assignments</i>"]:::step
+    B4["<b>BUILDSTEP4</b><br/>Connect machine apps<br/><i>skipped in this iteration</i>"]:::skipped
+    B5["<b>BUILDSTEP5</b><br/>Connect Resources for Agents<br/><i>NEWAGENT5 to SUB05 dispatcher to SUB05a..g<br/>UT05 splits the resources string</i>"]:::step
+
+    CSV --> T1
+    T1 -->|"read"| B1
+    B1 -->|"creates one row per agent"| T2
+    T2 --> M
+    M -->|"updated rows"| B2
+    B2 -->|"client secret written back"| T2
+    B2 -->|"UT03 / UT03a copy rows"| T3
+    B2 --> B3
+    B3 -.-> B4
+    B4 -.-> B5
+    T3 -->|"read"| B5
+
+    classDef input fill:#ede9fe,stroke:#7c3aed,color:#1f2937
+    classDef table fill:#dbeafe,stroke:#2563eb,color:#1f2937
+    classDef manual fill:#fef3c7,stroke:#d97706,color:#1f2937
+    classDef step fill:#dcfce7,stroke:#16a34a,color:#1f2937
+    classDef skipped fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:5 5,color:#6b7280
 ```
-   CSV feed
-      |
-      v
-+-------------------+
-| Table: NewAgents  |  agentName, agentDescription, agentOwners,
-| (input)           |  userAccessApp, resources
-+---------+---------+
-          |
-          v
-+-----------------------------------------+
-| BUILDSTEP1 - Read List and Create Agents|  clears PostStep1Agents, loops NewAgents
-|  -> NEWAGENT1 (per agent)               |  SUB01 create profile, SUB02 set owners,
-|                                         |  UT01 build agent ORN
-+---------+-------------------------------+
-          |  creates one row per agent
-          v
-+--------------------------+
-| Table: PostStep1Agents   |  agentName, agentWLPId, clientId, agentOrn,
-| (first output)           |  credType, pubKey, clientSecret
-+---------+----------------+
-          |
-          v
-+--------------------------------------------+
-| MANUAL: set credType / pubKey on each row  |  choose the credential type and
-| in PostStep1Agents                         |  paste the public key (if used)
-+---------+----------------------------------+
-          |
-          v
-+-----------------------------------------------+
-| BUILDSTEP2 - Client Registration for Agents   |  loops PostStep1Agents
-|  -> NEWAGENT2 (per agent)                     |  SUB03b set public key
-|                                               |  SUB03a get client secret (written back to the row)
-|  -> UT03 / UT03a                              |  replicate rows to PostStep2Agents
-+---------+-------------------------------------+
-          |                                  |
-          |                                  | creates/refreshes rows
-          |                                  v
-          |                     +--------------------------+
-          |                     | Table: PostStep2Agents   |  agentName, agentWLPId, clientId,
-          |                     | (second output)          |  agentOrn, resources
-          |                     +------------+-------------+
-          v                                  |
-+-----------------------------------------------+   |
-| BUILDSTEP3 - Activate Agents and Assign Users |   |  loops PostStep1Agents
-|  -> NEWAGENT3 (per agent)                     |   |  SUB04 activate agent
-|                                               |   |  SUB04a set OIDC app assignments
-+---------+-------------------------------------+   |
-          |                                         |
-          |      (BUILDSTEP4 - connect machine apps |
-          |       - skipped in this iteration)      |
-          v                                         |
-+-----------------------------------------------+   |
-| BUILDSTEP5 - Connect Resources for Agents     |<--+  loops PostStep2Agents
-|  -> NEWAGENT5 (per agent/resource)            |
-|  -> SUB05 dispatcher -> SUB05a..g             |  UT05 splits the resources string
-+-----------------------------------------------+
-```
+
+**Legend:** 🟦 table &nbsp; 🟩 BUILDSTEP flow (with the flows it calls) &nbsp; 🟨 manual step &nbsp; 🟪 input &nbsp; ⬜ skipped (dashed)
 
 **Where `PostStep2Agents` comes from:** it is populated by BUILDSTEP2 (via `UT03`, which clears it and copies each `PostStep1Agents` row across using `UT03a`). BUILDSTEP5 then reads it.
 
