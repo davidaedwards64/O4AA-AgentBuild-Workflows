@@ -85,13 +85,17 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 | `userAccessApp` | Optional. See below. |
 | `resources` | Optional. The resources to connect the agent to (used by BUILDSTEP5). If blank, BUILDSTEP5 makes no connections for that agent. See below. |
 
+**Example:** two rows in the `NewAgents` table.
+
+![Example NewAgents table](NewAgents-table-example.png)
+
 **`agentOwners`** is a comma-separated list of principals, each prefixed with its type. `SUB02 - Set Agent Owners` applies these rules:
 
-- Prefix users with `USR:` and a group with `GRP:`, e.g. `USR:00uAAAA,USR:00uBBBB` or `GRP:00gCCCC`.
+- Prefix users with `USR:` followed by the user's Okta login (the example uses an email address), and a group with `GRP:` followed by the group's name. For example `USR:alice@example.com,USR:bob@example.com` or `GRP:My-Owners-Group`.
 - Use **either** users **or** a group. Mixing them fails with "Both users and groups specified"; supplying neither fails with "Neither users or group specified".
 - At most **5 users** ("More than 5 users specified").
 - At most **one group** ("More than one group").
-- The text after the prefix is placed straight into an ORN (`orn:<partition>:directory:<orgId>:users:<value>` or `...:groups:<value>`), so it should be the Okta user ID or group ID, not a login or group name. This is inferred from the ORN format, not tested.
+- Users are looked up with a **Read User** card (`UT02`), and the user's ID is used to build the owner ORN (`orn:<partition>:directory:<orgId>:users:<id>`). The group is found with **Search Groups** (first 200 matching records) and matched exactly on `Profile.Name`, then its ID is used in the ORN (`...:groups:<id>`). The owners are then set with `POST /governance/api/v1/resource-owners`.
 
 **`userAccessApp`** controls which OIDC app the agent signs on with. `SUB01 - Create Agent Profile` checks whether the column is empty:
 
@@ -100,7 +104,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 | Blank | The agent is created with `signOnProvider.type = NEW_OIDC_APP`, so Okta creates a new OIDC app for it. |
 | An app instance ID | The agent is created with `signOnProvider.type = EXISTING_APP` and `appInstanceId` set to that value, so the new agent is attached to that app. The ID must be of an existing app. |
 
-**`resources`** is a comma-separated list of `TYPE:name` items. `NEWAGENT5` splits the list on commas, and `SUB05 - Connect a Resource` splits each item on `:` and branches on the type code. Because `,` and `:` are the delimiters, avoid them inside names.
+**`resources`** is a comma-separated list of `TYPE:name` items. `NEWAGENT5` splits the list on commas, and `SUB05 - Connect a Resource` calls `UT05 - Split resource`, which removes the **first and last character** of each item and then splits the rest on `:` into the type code and the name. **Each item must therefore be wrapped in double quotes**, as in the example above: `"MCP:My MCP Server"`. Without the quotes, the first and last letters of the item are cut off. Because `,` and `:` are the delimiters, avoid them inside names.
 
 | Code | Name to give | What happens | Flow |
 |---|---|---|---|
@@ -114,7 +118,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` and `
 
 Any other code fails with "Unknown resource type". Each lookup must match **exactly one** object ("Could not uniquely identify ...").
 
-For example: `MCP:Salesforce MCP,CAS:Orders AS,SEC:db-password`.
+For example: `"MCP:Salesforce MCP","CAS:Orders AS","SEC:db-password"`.
 
 The **`Secrets`** table is built manually. It holds one row for each secret that may be connected to an AI agent, with the secret's name (`secretName`) and its ID (`secretId`). An `SEC:<name>` entry in `resources` is matched against `secretName`, and the matching `secretId` is used to build the secret's ORN. The name must match exactly one row.
 
