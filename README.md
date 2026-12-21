@@ -78,7 +78,7 @@ block-beta
 
 **Prerequisites.** The export file must be imported into an Okta Workflows folder, and there must be an Okta connector connection that the flows in that folder can use. The flows use the Okta connector for their API calls and for actions such as Read User and Search Groups. The export refers to a connection named `Okta (global)` but contains no credentials, so after importing, connect it (or choose an existing Okta connection) for the folder's flows. That connection must be authorized to call the Okta APIs used in the steps below.
 
-Three more things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, the rows in the `NewAgents` table, and, if any secrets are to be connected to AI agents, the `Secrets` table. The `Secrets` table is described under `resources` in the `NewAgents` table subsection below.
+Three more things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, the rows in the `NewAgents` table, and, if any secrets are to be connected to AI agents, the `Secrets` table. The `Secrets` table is described in its own subsection below.
 
 #### Environment variables in `UT00 - Env Vars`
 
@@ -143,7 +143,17 @@ Any other code fails with "Unknown resource type". Each lookup must match **exac
 
 For example: `"MCP:Salesforce MCP","CAS:Orders AS","SEC:db-password"`.
 
+
+#### The `Secrets` table
+
 The **`Secrets`** table is built manually. It holds one row for each secret that may be connected to an AI agent, with the secret's name (`secretName`) and its ID (`secretId`). An `SEC:<name>` entry in `resources` is matched against `secretName`, and the matching `secretId` is used to build the secret's ORN. The name must match exactly one row.
+
+| Column | Contents |
+|---|---|
+| `secretName` | The name used after `SEC:` in the `resources` column |
+| `secretId` | The ID of the secret, used to build its ORN |
+
+If no secrets are to be connected, this table does not need to be filled in.
 
 ### 2.2 BUILDSTEP1 - Read List and Create Agents
 
@@ -620,7 +630,7 @@ The flow stops with "Failed to find Service Account" unless the status is `200`,
 
 #### SUB05g - Connect Secret
 
-Connects the agent to an OPA-vaulted secret using STS. There is no API lookup: the name is matched against `secretName` in the `Secrets` table (see the `NewAgents` table subsection of 2.1), and exactly one row must match ("Couldn't find a unique secret"). The flow builds the ORN from that row's `secretId` as `orn:<partitionForOrn>:pam:<oktaOrgId>:secrets:<secretId>`.
+Connects the agent to an OPA-vaulted secret using STS. There is no API lookup: the name is matched against `secretName` in the `Secrets` table (see the `Secrets` table subsection of 2.1), and exactly one row must match ("Couldn't find a unique secret"). The flow builds the ORN from that row's `secretId` as `orn:<partitionForOrn>:pam:<oktaOrgId>:secrets:<secretId>`.
 
 **Connection body:**
 
