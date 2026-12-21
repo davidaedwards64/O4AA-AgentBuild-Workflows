@@ -13,26 +13,18 @@ An Okta Workflows export that demonstrates the Okta for AI Agents (O4AA) APIs by
 The build runs as a series of manually triggered `BUILDSTEP` flows. Tables carry state between the steps.
 
 ```mermaid
+%%{init: {"block": {"padding": 28}}}%%
 block-beta
     columns 5
     space:2 CSV(["CSV feed"]) space:2
-    space:5
     space:2 T1[("NewAgents")] N1["Input table, loaded from the CSV<br/>agentName, agentDescription, agentOwners,<br/>userAccessApp, resources"]:2
-    space:5
     space:2 B1["BUILDSTEP1<br/>Read List and Create Agents"] N2["Clears PostStep1Agents, loops NewAgents<br/>NEWAGENT1 per agent: SUB01 create profile,<br/>SUB02 set owners, UT01 build agent ORN"]:2
-    space:5
     space:2 T2[("PostStep1Agents")] N3["First output table, one row per agent<br/>agentName, agentWLPId, clientId, agentOrn,<br/>credType, pubKey, clientSecret"]:2
-    space:5
     space:2 M["MANUAL<br/>Set credentials"] N4["Set credType and pubKey on each<br/>PostStep1Agents row"]:2
-    space:5
     space:2 B2["BUILDSTEP2<br/>Client Registration for Agents"] N5["NEWAGENT2 per agent: SUB03b set public key,<br/>SUB03a get client secret (written back to the row)<br/>UT03 / UT03a replicate rows to PostStep2Agents"]:2
-    space:5
     N7["NEWAGENT3 per agent:<br/>SUB04 activate agent,<br/>SUB04a set OIDC app assignments"] B3["BUILDSTEP3<br/>Activate Agents<br/>and Assign Users"] space T3[("PostStep2Agents")] N6["Second output table,<br/>created by BUILDSTEP2<br/>agentName, agentWLPId,<br/>clientId, agentOrn, resources"]
-    space:5
     N8["Skipped in<br/>this iteration"] B4["BUILDSTEP4<br/>Connect machine apps"] space:3
-    space:5
     space:2 B5["BUILDSTEP5<br/>Connect Resources for Agents"] N9["Reads PostStep2Agents. NEWAGENT5 per agent,<br/>SUB05 dispatcher to SUB05a..g,<br/>UT05 splits the resources string"]:2
-    space:5
 
     CSV --> T1
     T1 --> B1
