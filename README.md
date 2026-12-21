@@ -127,6 +127,10 @@ The **`Secrets`** table is built manually. It holds one row for each secret that
 
 BUILDSTEP1 is the first flow to run. It clears `PostStep1Agents`, calls `UT00` for the org ID and partition, reads every row of `NewAgents`, and runs `NEWAGENT1` for each row, one at a time. For each agent, `NEWAGENT1` picks the `agentName`, `agentDescription`, `agentOwners` and `userAccessApp` values from the row, then calls `SUB01` to create the agent, `UT01` to build the agent's ORN, and `SUB02` to set its owners. It then writes a row to `PostStep1Agents` with `agentName`, `agentWLPId`, `clientId` and `agentOrn`. The `credType`, `pubKey` and `clientSecret` columns are left empty for the later steps.
 
+At the completion of BUILDSTEP1 you will have new AI Agents created in a STAGED status with Owners assigned.
+
+![AI agents in STAGED status with owners assigned, after BUILDSTEP1](After-BuildStep1.png)
+
 #### SUB01 - Create Agent Profile
 
 Creates the agent and reads it back to get its IDs. `NEWAGENT1` passes in `agentName`, `agentDesc` and `userAccessApp`; the flow returns `agentId` and `linkedAppId`.
