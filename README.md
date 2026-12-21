@@ -8,6 +8,22 @@ An Okta Workflows export that demonstrates the Okta for AI Agents (O4AA) APIs by
 
 > **Import note:** `UT00 - Env Vars` holds environment values (including the Okta org ID) used by the flows. Edit it for your tenant after importing.
 
+## Table of Contents
+
+- [1. Overview of the pipeline](#1-overview-of-the-pipeline)
+- [2. Flow Steps in Detail](#2-flow-steps-in-detail)
+  - [2.1 Setup Before Running the Steps](#21-setup-before-running-the-steps)
+  - [2.2 BUILDSTEP1 - Read List and Create Agents](#22-buildstep1---read-list-and-create-agents)
+  - [2.3 Setup for Client Credentials](#23-setup-for-client-credentials)
+  - [2.4 BUILDSTEP2 - Client Registration for Agents](#24-buildstep2---client-registration-for-agents)
+  - [2.5 BUILDSTEP3 - Activate Agents and Assign Users](#25-buildstep3---activate-agents-and-assign-users)
+  - [2.6 BUILDSTEP5 - Connect Resources for Agents](#26-buildstep5---connect-resources-for-agents)
+- [3. Contents of the export](#3-contents-of-the-export)
+  - [3.1 Tables](#31-tables)
+  - [3.2 Flows](#32-flows)
+  - [3.3 Internal format](#33-internal-format)
+- [4. Status](#4-status)
+
 ## 1. Overview of the pipeline
 
 The build runs as a series of manually triggered `BUILDSTEP` flows. Tables carry state between the steps.
@@ -652,4 +668,21 @@ The export is a single-line JSON "flopack" with `data.groups`, `data.configs`, `
 - `tree` is empty (the flows use the newer Addressing module).
 
 ## 4. Status
-This README reflects the table/flow structure and call relationships read from the export. The individual API requests inside each `SUB` flow have not yet been documented here.
+
+This README documents the steps run in this iteration (BUILDSTEP1, BUILDSTEP2, BUILDSTEP3 and BUILDSTEP5) and the SUB flows they call, including the API calls, query strings and request bodies, as read from the export (created 2026-12-21). The screenshots were taken after running the flows.
+
+**Scope and known limitations**
+
+- **BUILDSTEP4 is not included.** It was intended for connecting machine apps and is skipped in this iteration.
+- **Agent connections (`AGT`) are incomplete.** `SUB05c` creates the A2A link from the new agent to the existing AI agent, but the Machine App connection is not shown in the UI. This has not been resolved (see 2.6).
+- **Agent gateway (`AGW`) is a placeholder.** It is accepted in `resources` but creates no connection.
+- **Credential types:** only `SECRET`, `PUBKEY` and `IGNORE` are supported (see 2.3).
+- **Existing objects are assumed.** The flows do not create owners, resources or the `Secrets` table entries (see 2.1.2).
+- **App assignments are not maintained.** The agent's owners are assigned to its linked app when the agent is activated. Managing those assignments afterwards is up to you (see 2.5).
+
+**Points to check when adapting the flows**
+
+- `UT01` hard-codes the `okta` partition in the agent ORN (see 2.1.1).
+- `SUB02` does not check the status of the owners call (see 2.2).
+- `SUB04a` finds a group with "First Matching Record" and no exact-name check (see 2.5).
+- Some details are not visible in the export, such as the source of the URL in the `SUB03b` activate call. These are marked where they occur.
