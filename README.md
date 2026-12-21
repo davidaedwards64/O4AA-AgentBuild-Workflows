@@ -75,7 +75,7 @@ The exported file contains the original author's org ID. Replace it after import
 
 #### 2. The `NewAgents` table
 
-One row per agent to create. All five columns are strings. `userAccessApp` may be left blank; the others are expected to be filled.
+One row per agent to create. All five columns are strings. `userAccessApp` and `resources` may be left blank. `agentName` and `agentOwners` must be filled (owners are required by `SUB02`). `agentDescription` is not validated by the flows.
 
 | Column | Contents |
 |---|---|
@@ -83,7 +83,7 @@ One row per agent to create. All five columns are strings. `userAccessApp` may b
 | `agentDescription` | The agent's description (`profile.description`). |
 | `agentOwners` | The owners of the agent. See below. |
 | `userAccessApp` | Optional. See below. |
-| `resources` | The resources to connect the agent to (used by BUILDSTEP5). See below. |
+| `resources` | Optional. The resources to connect the agent to (used by BUILDSTEP5). If blank, BUILDSTEP5 makes no connections for that agent. See below. |
 
 **`agentOwners`** is a comma-separated list of principals, each prefixed with its type. `SUB02 - Set Agent Owners` applies these rules:
 
