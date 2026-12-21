@@ -54,6 +54,70 @@ block-beta
 
 **BUILDSTEP4** was intended for connecting machine apps. It is **not part of this iteration** and is not in the export.
 
+## Flow Steps in Detail
+
+### Setup Before Running the Steps
+
+Two things must be in place before BUILDSTEP1 is run: the two environment variables in `UT00`, and the rows in the `NewAgents` table.
+
+#### 1. Environment variables in `UT00 - Env Vars`
+
+`UT00` is a helper flow that returns two values to the flows that call it. Edit the two **Assign** values in it for your tenant. Both are plain strings.
+
+| Variable | Set it to | Used for |
+|---|---|---|
+| `oktaOrgId` | Your Okta org ID (starts `00o`) | Building ORNs: user and group owners, custom authorization server, secrets, service accounts, client-auth-settings and the agent ORN |
+| `partitionForOrn` | The ORN partition of your org, e.g. `okta` | The partition segment of those same ORNs (`orn:<partitionForOrn>:...`) |
+
+The exported file contains the original author's org ID. Replace it after importing.
+
+> **Check:** `UT01 - Create Agent ORN` hard-codes `okta` in the agent ORN (`orn:okta:directory:<orgId>:workload-principals:ai-agents:<id>`) and does not read `partitionForOrn`. If your org uses a different partition, edit `UT01` as well.
+
+#### 2. The `NewAgents` table
+
+One row per agent to create. All five columns are strings. `userAccessApp` may be left blank; the others are expected to be filled.
+
+| Column | Contents |
+|---|---|
+| `agentName` | The agent's name (`profile.name`). Keep it unique: later steps find the agent again by searching on this name, and `AGT:` connections look agents up by it. |
+| `agentDescription` | The agent's description (`profile.description`). |
+| `agentOwners` | The owners of the agent. See below. |
+| `userAccessApp` | Optional. See below. |
+| `resources` | The resources to connect the agent to (used by BUILDSTEP5). See below. |
+
+**`agentOwners`** is a comma-separated list of principals, each prefixed with its type. `SUB02 - Set Agent Owners` applies these rules:
+
+- Prefix users with `USR:` and a group with `GRP:`, e.g. `USR:00uAAAA,USR:00uBBBB` or `GRP:00gCCCC`.
+- Use **either** users **or** a group. Mixing them fails with "Both users and groups specified"; supplying neither fails with "Neither users or group specified".
+- At most **5 users** ("More than 5 users specified").
+- At most **one group** ("More than one group").
+- The text after the prefix is placed straight into an ORN (`orn:<partition>:directory:<orgId>:users:<value>` or `...:groups:<value>`), so it should be the Okta user ID or group ID, not a login or group name. This is inferred from the ORN format, not tested.
+
+**`userAccessApp`** controls which OIDC app the agent signs on with. `SUB01 - Create Agent Profile` checks whether the column is empty:
+
+| Value | Result |
+|---|---|
+| Blank | The agent is created with `signOnProvider.type = NEW_OIDC_APP`, so Okta creates a new OIDC app for it. |
+| An app instance ID | The agent is created with `signOnProvider.type = EXISTING_APP` and `appInstanceId` set to that value, so the new agent is attached to that app. The ID must be of an existing app. |
+
+**`resources`** is a comma-separated list of `TYPE:name` items. `NEWAGENT5` splits the list on commas, and `SUB05 - Connect a Resource` splits each item on `:` and branches on the type code. Because `,` and `:` are the delimiters, avoid them inside names.
+
+| Code | Name to give | What happens | Flow |
+|---|---|---|---|
+| `MCP` | Display name of an MCP server | Finds the server (`metadata.displayName`) and creates an `MCP_SERVER` connection using STS with an access token | `SUB05a` |
+| `RES` | Display name of an API server | Same, for an `API_SERVER` | `SUB05b` |
+| `AGT` | Name of another AI agent | Finds the agent by `profile.name`, then its A2A server, and creates an `A2A_SERVER` connection with `IDENTITY_ASSERTION` and `ALL_SCOPES`. The target agent must already have an A2A server. | `SUB05c` |
+| `CAS` | Name of a custom authorization server | Searches `/api/v1/authorizationServers?q=<name>` and creates an `IDENTITY_ASSERTION` connection with `ALL_SCOPES` | `SUB05e` |
+| `SVC` | Name of an OPA service account | Searches for the service account by name (passed as `match`, with the agent's WLP ID and `STS` / `SERVICE_ACCOUNT`), then builds its ORN as `<app ORN>:service_accounts:<id>` with `:idp:` changed to `:pam:`, and creates a `SERVICE_ACCOUNT` connection using STS | `SUB05f` |
+| `SEC` | Name of an OPA secret | Looks the name up in the `Secrets` table and creates a `VAULT_SECRET` connection using STS | `SUB05g` |
+| `AGW` | (agent gateway) | **Not implemented.** The branch is an empty placeholder and creates no connection. | none |
+
+Any other code fails with "Unknown resource type". Each lookup must match **exactly one** object ("Could not uniquely identify ...").
+
+For example: `MCP:Salesforce MCP,CAS:Orders AS,SEC:db-password`.
+
+The `SEC` code needs a row in the **`Secrets`** table (`secretName`, `secretId`) for each secret. That table is not filled by any flow, so populate it before running BUILDSTEP5.
+
 ## Contents of the export
 
 Parsed from the export: 1 folder, 1 connection reference, 4 tables, 29 flows (307 cards in total).
